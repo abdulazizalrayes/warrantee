@@ -4,6 +4,7 @@
 import { getBrowserTrafficClass } from "@/lib/traffic-classification";
 import { readStoredCookieConsent } from "@/lib/cookie-consent";
 import {
+  isRegisteredCampaignParam,
   sanitizeAnalyticsPath,
   sanitizeAnalyticsPayload,
   sanitizeAnalyticsReferrer,
@@ -47,7 +48,7 @@ export function readCampaignParams() {
   const entries: Array<[string, string]> = [];
   for (const key of campaignParamKeys) {
     const value = params.get(key);
-    if (value) entries.push([key, value.slice(0, 160)]);
+    if (value && isRegisteredCampaignParam(key, value)) entries.push([key, value]);
   }
   return Object.fromEntries(entries);
 }
@@ -152,7 +153,9 @@ function emitEvent(event: string, payload: Record<string, unknown>) {
     gtag("event", event, directPayload);
   }
 
-  sendServerFunnelEvent(event, classifiedPayload);
+  // The contact API writes the first-party receipt after a durable save.
+  // Its consented Google event is still dispatched above.
+  if (event !== "contact_form_submit") sendServerFunnelEvent(event, classifiedPayload);
 }
 
 export function trackPageView(pageName: string, metadata: Record<string, unknown> = {}) {

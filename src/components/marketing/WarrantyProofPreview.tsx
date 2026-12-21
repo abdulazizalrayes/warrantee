@@ -1,154 +1,108 @@
-import {
-  BadgeCheck,
-  Bell,
-  CheckCircle2,
-  FileCheck2,
-  FileText,
-  QrCode,
-} from "lucide-react";
+"use client";
 
-interface WarrantyProofPreviewProps {
-  isRTL: boolean;
-}
+import { useState } from "react";
+import { FileCheck2, LockKeyhole, PhoneIncoming, ScanLine } from "lucide-react";
+import { trackFunnelCtaClick } from "@/lib/ga4-events";
+import type { Locale } from "@/lib/i18n";
 
-export function WarrantyProofPreview({ isRTL }: WarrantyProofPreviewProps) {
-  const copy = isRTL
-    ? {
-        aria: "معاينة لسجل ضمان تشغيلي وجواز منتج موثق",
-        workspace: "مساحة عمل الضمانات",
-        sample: "سجل تجريبي",
-        product: "وحدة تكييف تجارية",
-        reference: "WR-SAMPLE-2026",
-        active: "نشط",
-        coverage: "التغطية",
-        until: "حتى 31 ديسمبر 2027",
-        owner: "الجهة المصدرة",
-        registered: "شركة مسجلة",
-        evidence: "الإثبات",
-        attached: "فاتورة وشهادة",
-        timeline: "سجل الضمان",
-        issued: "تم إصدار الضمان",
-        certificate: "تم إنشاء الشهادة الثنائية",
-        verified: "تحقق المشتري عبر QR",
-        passport: "جواز المنتج",
-        proof: "إثبات مباشر قابل للتحقق",
-        reminder: "تنبيه قبل الانتهاء بـ 30 يومًا",
-      }
-    : {
-        aria: "Preview of an operational warranty record and verified product passport",
-        workspace: "Warranty workspace",
-        sample: "Sample record",
-        product: "Commercial HVAC Unit",
-        reference: "WR-SAMPLE-2026",
-        active: "Active",
-        coverage: "Coverage",
-        until: "Until 31 Dec 2027",
-        owner: "Issuer",
-        registered: "Registered business",
-        evidence: "Evidence",
-        attached: "Invoice + certificate",
-        timeline: "Warranty record",
-        issued: "Warranty issued",
-        certificate: "Bilingual certificate generated",
-        verified: "Buyer verified via QR",
-        passport: "Product passport",
-        proof: "Live, verifiable proof",
-        reminder: "Expiry reminder set for 30 days before",
-      };
-
-  const timeline = [
-    { icon: FileText, label: copy.issued },
-    { icon: FileCheck2, label: copy.certificate },
-    { icon: BadgeCheck, label: copy.verified },
+// Each case is fictional. No external serial lookup or customer data.
+export function WarrantyProofPreview({ locale, detailed = false }: { locale: Locale; detailed?: boolean }) {
+  const ar = locale === "ar";
+  const [view, setView] = useState<"call" | "desk" | "buyer">(detailed ? "call" : "desk");
+  const examples = [
+    { key: "pump", label: ar ? "مضخة" : "Pump", serial: "WP-4821",
+      product: ar ? "مضخة مياه صناعية" : "Industrial water pump",
+      caller: ar ? "اتصال من مسؤول المرافق" : "Facilities manager calling",
+      question: ar ? "«مضخة المياه تسرّب. هل يشمل الضمان إصلاحها؟»" : "“Our water pump is leaking. Is the repair covered?”" },
+    { key: "ac", label: ar ? "مكيّف" : "AC unit", serial: "AC-6038",
+      product: ar ? "وحدة تكييف تجارية" : "Commercial air conditioner",
+      caller: ar ? "اتصال من مدير فرع" : "Branch manager calling",
+      question: ar ? "«المكيّف يعمل لكنّه لا يبرّد. هل ما زال الضاغط تحت الضمان؟»" : "“The unit runs but doesn’t cool. Is the compressor still under warranty?”" },
+    { key: "generator", label: ar ? "مولّد" : "Generator", serial: "GN-9502",
+      product: ar ? "مولّد كهرباء احتياطي" : "Standby generator",
+      caller: ar ? "اتصال من مهندس الموقع" : "Site engineer calling",
+      question: ar ? "«المولّد الاحتياطي لا يعمل. هل يشمل الضمان زيارة الفني؟»" : "“Our backup generator won’t start. Does the warranty cover a site visit?”" },
+    { key: "espresso", label: ar ? "إسبريسو" : "Espresso", serial: "ES-4821",
+      product: ar ? "ماكينة إسبريسو تجارية" : "Commercial espresso machine",
+      caller: ar ? "اتصال من مقهى" : "Incoming call from a café",
+      question: ar ? "«ماكينة الإسبريسو تسرّب الماء. هل لا تزال تحت الضمان؟»" : "“Our espresso machine is leaking. Is it still under warranty?”" },
   ];
-
+  const [selected, setSelected] = useState(0);
+  const sample = examples[selected];
+  const reference = "WR-SAMPLE-" + sample.serial.slice(0, 2);
+  const choose = (next: typeof view) => {
+    setView(next);
+    trackFunnelCtaClick("sample_" + next, "/" + locale + "/demo/product-passport", {
+      locale, location: detailed ? "service_demo" : "home_hero",
+    });
+  };
+  const tabs = [
+    ["call", ar ? "المكالمة" : "Call"],
+    ["desk", ar ? "فريق الصيانة" : "Service desk"],
+    ["buyer", ar ? "العميل" : "Customer"],
+  ] as const;
+  const rows = view === "buyer" ? [
+    [ar ? "مرجع الضمان" : "Warranty reference", reference],
+    [ar ? "الرقم التسلسلي" : "Serial number", "•••• " + sample.serial.slice(-4)],
+    [ar ? "نهاية الضمان" : "Warranty ends", ar ? "٣١ ديسمبر ٢٠٢٧" : "31 Dec 2027"],
+  ] : [
+    [ar ? "مرجع الفاتورة" : "Invoice reference", "INV-0158"],
+    [ar ? "فترة الضمان" : "Warranty dates", ar ? "١ يناير ٢٠٢٦ – ٣١ ديسمبر ٢٠٢٧" : "1 Jan 2026 – 31 Dec 2027"],
+    [ar ? "المرفقات" : "Attachments", ar ? "فاتورة ومحضر تركيب" : "Invoice and installation report"],
+  ];
   return (
-    <div
-      aria-label={copy.aria}
-      className="overflow-hidden rounded-[28px] border border-black/[0.08] bg-white text-start shadow-[0_30px_90px_rgba(29,29,31,0.12)]"
-    >
-      <div className="flex items-center justify-between border-b border-black/[0.06] bg-[#fbfbfd] px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-3">
-          <div className="flex gap-1.5" aria-hidden="true">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
-          </div>
-          <span className="hidden text-[12px] font-medium text-[#6e6e73] sm:inline">{copy.workspace}</span>
-        </div>
-        <span className="rounded-full bg-[#0071e3]/10 px-3 py-1 text-[11px] font-semibold text-[#0071e3]">
-          {copy.sample}
-        </span>
+    <div className="min-w-0 rounded-[26px] bg-[#102843] p-3 text-white shadow-[0_24px_55px_-22px_#13345655] sm:p-5" data-testid="equipment-sample">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-4 pt-1">
+        <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#c7e5ff]"><ScanLine size={17} aria-hidden="true" />{ar ? "مثال توضيحي" : "Fictional example"}</span>
+        <bdi className="font-mono text-xs text-white/80">{reference}</bdi>
       </div>
-
-      <div className="grid lg:grid-cols-[1.35fr_0.65fr]">
-        <div className="p-5 sm:p-7">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <div className="mb-2 flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#30d158]/10 px-2.5 py-1 text-[11px] font-semibold text-[#248a3d]">
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  {copy.active}
-                </span>
-                <span className="font-mono text-[11px] text-[#86868b]">{copy.reference}</span>
-              </div>
-              <h2 className="text-[23px] font-semibold tracking-tight text-[#1d1d1f] sm:text-[28px]">
-                {copy.product}
-              </h2>
-            </div>
-          </div>
-
-          <dl className="mt-6 grid gap-3 sm:grid-cols-3">
-            {[
-              [copy.coverage, copy.until],
-              [copy.owner, copy.registered],
-              [copy.evidence, copy.attached],
-            ].map(([term, value]) => (
-              <div key={term} className="border-s-2 border-[#0071e3] ps-3">
-                <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#86868b]">{term}</dt>
-                <dd className="mt-1 text-[13px] font-semibold text-[#1d1d1f]">{value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <div className="mt-7 border-t border-black/[0.06] pt-5">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#6e6e73]">{copy.timeline}</p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              {timeline.map(({ icon: Icon, label }, index) => (
-                <div key={label} className="flex items-start gap-2.5">
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0071e3]/10 text-[#0071e3]">
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <p className="text-[12px] font-medium leading-5 text-[#1d1d1f]">{label}</p>
-                    <p className="text-[10px] text-[#86868b]">0{index + 1}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+      {detailed && (
+        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={ar ? "اختر مثالًا" : "Choose equipment"}>
+          {examples.map((item, i) => (
+            <button key={item.key} type="button" aria-pressed={i === selected}
+              onClick={() => { setSelected(i); setView("call"); }}
+              className="min-h-11 flex-auto rounded-xl border border-white/40 px-2 text-sm aria-pressed:bg-white aria-pressed:font-bold aria-pressed:text-[#102843]">
+              {item.label}
+            </button>
+          ))}
         </div>
-
-        <div className="m-3 flex min-h-[290px] flex-col justify-between rounded-[22px] bg-[#1d1d1f] p-5 text-white sm:m-4 sm:p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">{copy.passport}</p>
-              <p className="mt-2 max-w-[180px] text-[20px] font-semibold leading-tight">{copy.proof}</p>
-            </div>
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white text-[#1d1d1f]">
-              <QrCode className="h-9 w-9" aria-hidden="true" />
-            </div>
-          </div>
+      )}
+      <div className="grid grid-cols-[0.8fr_1.25fr_1fr] gap-1 rounded-xl bg-black/20 p-1 text-xs font-semibold sm:text-sm">
+        {tabs.map(([key, title]) => (
+          <button key={key} type="button" aria-pressed={view === key} onClick={() => choose(key)}
+            className="min-h-11 rounded-lg px-1 text-white/85 transition hover:bg-white/10 aria-pressed:bg-white aria-pressed:text-[#102843]">
+            {title}
+          </button>
+        ))}
+      </div>
+      <div aria-live="polite" className="mt-3 min-h-[308px] rounded-2xl bg-white p-4 text-[#102843] sm:p-6">
+        {view === "call" ? (
           <div>
-            <div className="mb-3 flex items-center gap-2 text-[12px] text-white/75">
-              <Bell className="h-4 w-4 text-[#5ac8fa]" aria-hidden="true" />
-              <span>{copy.reminder}</span>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-              <div className="h-full w-3/4 rounded-full bg-[#5ac8fa]" />
-            </div>
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#0065c9]"><PhoneIncoming size={18} aria-hidden="true" />{sample.caller}</div>
+            <p className="mt-5 text-[23px] font-semibold leading-snug">{sample.question}</p>
+            <p className="mt-4 text-sm leading-6 text-slate-600">{ar ? "الرقم التسلسلي للمعدّة" : "Serial on the machine"} <bdi className="font-mono font-semibold text-[#102843]">{sample.serial}</bdi></p>
+            <button className="brand-action-primary mt-5 w-full" type="button" onClick={() => choose("desk")}>{ar ? "افتح سجل المعدّة" : "Look up the sample record"}</button>
           </div>
-        </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="text-lg font-bold sm:text-xl">{sample.product}</p>
+                <p className="mt-1 text-sm text-slate-600">{view === "desk" ? <bdi className="font-mono">{sample.serial}</bdi> : ar ? "عرض التحقق العام" : "Public verification view"}</p>
+              </div>
+              <span className="rounded-full bg-[#e1f6ec] px-3 py-1 text-xs font-bold text-[#12654a]">{ar ? "ساري المدة" : "Within term"}</span>
+            </div>
+            <dl className="my-4 divide-y divide-slate-100">
+              {rows.map(([key, value]) => <div key={key} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 text-sm">
+                <dt className="text-slate-600">{key}</dt><dd className="font-semibold"><bdi>{value}</bdi></dd>
+              </div>)}
+            </dl>
+            <div className="flex items-start gap-2 rounded-xl bg-[#eff6fd] p-3 text-[13px] leading-5 text-[#21496f]">
+              {view === "desk" ? <FileCheck2 className="mt-0.5 shrink-0" size={16} aria-hidden="true" /> : <LockKeyhole className="mt-0.5 shrink-0" size={16} aria-hidden="true" />}
+              <p>{view === "desk" ? ar ? "راجع محضر التركيب وشروط الضمان قبل تأكيد تغطية الإصلاح." : "Check the installation report and warranty terms before confirming coverage for the repair." : ar ? "تبقى الفاتورة ومحضر التركيب ضمن ملفات فريقك الخاصة." : "The invoice and installation report stay private. The service team decides whether the repair is covered."}</p>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

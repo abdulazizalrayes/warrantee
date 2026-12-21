@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createClient } from "@supabase/supabase-js";
 import { contactRateLimit, getClientIp, getRateLimitHeaders } from "@/lib/rate-limit";
@@ -8,6 +8,7 @@ import { sendEmail } from "@/lib/email";
 import { isTrustedSameOriginRequest } from "@/lib/request-origin";
 import { assessUntrustedContent, isInstructionAttack } from "@/lib/untrusted-content";
 import { recordUntrustedContentEvent } from "@/lib/server/untrusted-content-events";
+import { registeredCampaign } from "@/lib/analytics-payload";
 import { classifyTrafficUserAgent } from "@/lib/traffic-classification";
 
 function createSupabaseAdminClient() {
@@ -18,40 +19,28 @@ function createSupabaseAdminClient() {
 }
 
 function buildTicketNumber() {
-  return `SUP-${Date.now().toString(36).toUpperCase()}`;
+  return `SUP-${crypto.randomUUID().replace(/-/g, "").slice(0, 16).toUpperCase()}`;
 }
 
-function normalizeSupportCategory(kind?: string) {
-  const normalized = (kind || "").toLowerCase();
+const salesKinds = new Set([
+  "seller_application", "service-review", "professional", "professional-access",
+  "enterprise", "enterprise-demo", "api", "integration", "partnership",
+]);
 
-  if (normalized.includes("billing") || normalized.includes("payment")) {
-    return "billing";
+// Only registered codes may enter funnel metadata. Support subjects can be free text.
+function contactKind(kind: string | undefined, subject: string) {
+  if (kind && kind !== "contact_form") {
+    return salesKinds.has(kind) || ["support_request", "billing", "technical", "support"].includes(kind)
+      ? kind : "contact_form";
   }
-
-  if (
-    normalized.includes("technical") ||
-    normalized.includes("bug") ||
-    normalized.includes("issue") ||
-    normalized.includes("support")
-  ) {
-    return "technical";
-  }
-
-  return "other";
+  if (subject === "seller_application") return "contact_form";
+  return salesKinds.has(subject) || ["general", "support", "press"].includes(subject)
+    ? subject : "contact_form";
 }
 
-function normalizeSupportPriority(kind?: string) {
-  const normalized = (kind || "").toLowerCase();
-
-  if (
-    normalized.includes("seller") ||
-    normalized.includes("enterprise") ||
-    normalized.includes("partnership")
-  ) {
-    return "medium";
-  }
-
-  return "low";
+function normalizeSupportCategory(kind: string) {
+  if (kind === "billing") return "billing";
+  return ["technical", "support_request", "support"].includes(kind) ? "technical" : "other";
 }
 
 function buildNotificationHtml(input: {
@@ -120,115 +109,121 @@ export async function POST(request: NextRequest) {
       await recordUntrustedContentEvent("contact_form", contentAssessment.category);
       return NextResponse.json({ error: "Unsafe external instructions are not accepted" }, { status: 400 });
     }
-    const crmResult = await upsertCrmContact({
-      email: input.email,
-      firstname: input.name,
-      phone: input.phone,
-      company: input.company,
-      lifecycleStage: input.kind === "seller_application" ? "lead" : undefined,
-      source: input.kind || "contact_form",
-    }).catch((error) => ({
-      enabled: true as const,
-      provider: "twenty" as const,
-      error: error instanceof Error ? error.message : "Unknown CRM error",
-    }));
 
     const supabase = await createServerSupabaseClient();
     const { data: auth } = await supabase.auth.getUser();
     const supabaseAdmin = createSupabaseAdminClient();
-
-    let ticket: { id: string; ticket_number?: string | null } | null = null;
-    const ticketNumber = buildTicketNumber();
-    const ticketCategory = normalizeSupportCategory(input.kind);
-    const ticketPriority = normalizeSupportPriority(input.kind);
-    const { data: richTicket, error: richTicketError } = await supabaseAdmin
+    const kind = contactKind(input.kind, input.subject);
+    const campaign = registeredCampaign(body.campaign);
+    const attribution = {
+      ...(campaign ? { utm_campaign: campaign } : {}),
+      ...(body.locale === "ar" || body.locale === "en" ? { locale: body.locale as string } : {}),
+    };
+    const baseTicket = {
+      ticket_number: buildTicketNumber(),
+      user_id: auth.user?.id || null,
+      subject: input.subject,
+      description: input.message,
+      category: normalizeSupportCategory(kind),
+      priority: salesKinds.has(kind) ? "medium" : "low",
+      status: "open",
+    };
+    const requester = {
+      requester_email: input.email,
+      requester_name: input.name,
+      company: input.company,
+      source: "contact_form",
+    };
+    let metadata: Record<string, string | null> = {
+      ...attribution,
+      phone: input.phone || null,
+      original_kind: kind,
+      crm_status: "pending",
+      email_status: "pending",
+      content_boundary: "untrusted_external_text",
+      execution_policy: "display_only_no_actions",
+    };
+    let result = await supabaseAdmin
       .from("support_tickets")
-      .insert({
-        ticket_number: ticketNumber,
-        user_id: auth.user?.id || null,
-        requester_email: input.email,
-        requester_name: input.name,
-        company: input.company,
-        subject: input.subject,
-        description: input.message,
-        category: ticketCategory,
-        priority: ticketPriority,
-        status: "open",
-        source: "contact_form",
-        metadata: {
-          phone: input.phone || null,
-          original_kind: input.kind || "contact_form",
-          crm: crmResult,
-          content_boundary: "untrusted_external_text",
-          execution_policy: "display_only_no_actions",
-        },
-      })
+      .insert({ ...baseTicket, ...requester, metadata })
       .select("id, ticket_number")
       .single();
 
-    if (richTicket) {
-      ticket = richTicket;
-    } else if (richTicketError) {
-      const { data: basicTicket } = await supabaseAdmin
+    // Only a definite missing-column rejection permits the legacy shape. A timeout
+    // or lost response may already have committed the first insert.
+    if (!result.data && (result.error?.code === "PGRST204" || result.error?.code === "42703")) {
+      metadata = { ...metadata, ...requester };
+      result = await supabaseAdmin
         .from("support_tickets")
-        .insert({
-          ticket_number: ticketNumber,
-          user_id: auth.user?.id || null,
-          subject: input.subject,
-          description: input.message,
-          category: ticketCategory,
-          priority: ticketPriority,
-          status: "open",
-          metadata: {
-            requester_email: input.email,
-            requester_name: input.name,
-            company: input.company,
-            phone: input.phone || null,
-            source: "contact_form",
-            original_kind: input.kind || "contact_form",
-            crm: crmResult,
-            content_boundary: "untrusted_external_text",
-            execution_policy: "display_only_no_actions",
-            rich_insert_error: richTicketError.message,
-          },
-        })
+        .insert({ ...baseTicket, metadata })
         .select("id, ticket_number")
         .single();
-      ticket = basicTicket || null;
     }
 
-    await supabaseAdmin.from("activity_log").insert({
-      actor_id: auth.user?.id || null,
+    const ticket = result.data;
+    if (result.error || !ticket?.id) {
+      console.warn("Contact ticket persistence unconfirmed");
+      return NextResponse.json({ error: "Unable to confirm contact request" }, { status: 503 });
+    }
+
+    const event = {
+      actor_id: baseTicket.user_id,
       entity_type: "funnel_event",
       entity_id: crypto.randomUUID(),
-      action: input.kind === "seller_application" ? "seller_application_submit" : "contact_form_submit",
+      action: kind === "seller_application" ? "seller_application_submit" : "contact_form_submit",
       metadata: {
+        ...attribution,
         source: "contact_api",
-        original_kind: input.kind || "contact_form",
+        original_kind: kind,
         traffic_class: classifyTrafficUserAgent(request.headers.get("user-agent")),
       },
-    }).then(({ error }) => {
-      if (error) console.warn("Contact funnel log failed:", error.message);
-    });
+    };
 
-    const emailResult = await sendEmail({
-      to: "hello@warrantee.io",
-      subject: `[Warrantee] ${input.subject}`,
-      html: buildNotificationHtml(input),
-    });
+    // The ticket is the receipt. Provider failure must never invite a duplicate submission.
+    try {
+      after(async () => {
+        const [crm, email, funnel] = await Promise.allSettled([
+          upsertCrmContact({
+            email: input.email,
+            firstname: input.name,
+            phone: input.phone,
+            company: input.company,
+            lifecycleStage: kind === "seller_application" ? "lead" : undefined,
+            source: kind,
+          }),
+          sendEmail({
+            to: "hello@warrantee.io",
+            subject: `[Warrantee] ${input.subject}`,
+            html: buildNotificationHtml({ ...input, kind }),
+          }),
+          supabaseAdmin.from("activity_log").insert(event),
+        ]);
+        if (funnel.status === "rejected" || funnel.value.error) {
+          console.warn("Contact funnel log failed");
+        }
+        const crmStatus = crm.status === "rejected" ? "failed"
+          : !crm.value.enabled ? "disabled"
+          : "contactId" in crm.value && crm.value.contactId ? "synced" : "unconfirmed";
+        const emailStatus = email.status === "fulfilled" && email.value.success ? "accepted" : "unconfirmed";
+        try {
+          const { error } = await supabaseAdmin.from("support_tickets").update({
+            metadata: { ...metadata, crm_status: crmStatus, email_status: emailStatus },
+          }).eq("id", ticket.id);
+          if (error) console.warn("Contact follow-up status unavailable");
+        } catch {
+          console.warn("Contact follow-up status unavailable");
+        }
+      });
+    } catch {
+      console.warn("Contact follow-up scheduling unavailable");
+    }
 
     return NextResponse.json(
-      {
-        success: true,
-        submittedBy: auth.user?.id || null,
-        ticket: ticket || null,
-        crm: crmResult,
-        emailed: emailResult.success,
-      },
+      { success: true, ticket: { ticket_number: ticket.ticket_number || baseTicket.ticket_number } },
       { status: 201 }
     );
-  } catch (error) {
-    console.warn("Contact submission error:", error);
+  } catch {
+    console.warn("Contact submission failed");
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

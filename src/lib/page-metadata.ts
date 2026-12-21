@@ -53,14 +53,14 @@ const PAGE_META: Record<
 > = {
   home: {
     en: {
-      title: "Warrantee.io — Warranty Management Software & Platform",
+      title: "Equipment Warranty Management for Service Teams | Warrantee",
       description:
-        "Warrantee.io is warranty management software to track, approve, extend, verify, and claim warranties in one place. Bilingual Arabic and English. Free plan available.",
+        "Find equipment warranty dates and supporting records by serial number. Try a sample service call in Arabic or English before signing up.",
     },
     ar: {
-      title: "وارنتي — منصة إدارة الضمانات | ثق بالشروط™",
+      title: "إدارة ضمان المعدات لفرق الصيانة وخدمات ما بعد البيع | وارنتي",
       description:
-        "منصة إدارة الضمانات لتتبّع الضمانات والموافقة عليها وتمديدها وتقديم المطالبات من مكان واحد. باللغتين العربية والإنجليزية. خطة مجانية متاحة.",
+        "ابحث بالرقم التسلسلي عن تواريخ ضمان المعدات ومستنداتها. جرّب مكالمة صيانة افتراضية بالعربية أو الإنجليزية دون تسجيل.",
     },
   },
   about: {

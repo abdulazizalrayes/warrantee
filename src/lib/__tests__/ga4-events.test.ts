@@ -25,6 +25,13 @@ describe("campaign attribution helpers", () => {
     );
   });
 
+  it("carries only registered campaign fields into a localized review", () => {
+    stubWindow("?utm_source=personal&utm_campaign=service_desk_dec_2026&ref=123456&utm_term=private&utm_content=name&token=secret");
+    expect(appendCampaignParams("/ar/contact?intent=service-review")).toBe(
+      "/ar/contact?intent=service-review&utm_campaign=service_desk_dec_2026"
+    );
+  });
+
   it("does not overwrite explicit campaign params or modify external/hash destinations", () => {
     stubWindow("?utm_source=manual_outreach&utm_campaign=business_pilot_july_2026");
 
@@ -370,7 +377,9 @@ describe("browser analytics dispatch", () => {
     expect(dataLayer).toHaveLength(5);
     expect(JSON.stringify(dataLayer)).not.toContain("private");
     expect(JSON.stringify(gtag.mock.calls)).not.toContain("private");
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(JSON.parse(fetcher.mock.calls[0][1].body).event).toBe("warranty_scan");
+    expect(gtag).toHaveBeenCalledWith("event", "contact_form_submit", expect.any(Object));
     expect(JSON.stringify(fetcher.mock.calls)).not.toContain("private");
   });
 
