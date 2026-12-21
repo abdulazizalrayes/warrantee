@@ -4,6 +4,15 @@ const locales = ["en", "ar"];
 
 const campaigns = [
   {
+    key: "service-desk",
+    label: "Service desk review · draft",
+    path: "demo/product-passport",
+    source: "manual_outreach",
+    medium: "direct",
+    campaign: "service_desk_dec_2026",
+    intent: "After-sales teams reviewing a fictional service call before deciding on a meeting.",
+  },
+  {
     key: "seller-pilot",
     label: "Seller pilot",
     path: "seller/register",

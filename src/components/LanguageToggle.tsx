@@ -1,6 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
+import { appendCampaignParams } from '@/lib/ga4-events';
 import { Globe } from 'lucide-react';
 import { LOCALES, LOCALE_LABELS, LOCALE_PREFIX_PATTERN, type Locale } from '@/lib/i18n';
 
@@ -23,7 +24,16 @@ export function LanguageToggle({
       new RegExp(`^/(${LOCALE_PREFIX_PATTERN})(?=/|$)`),
       '',
     );
-    return `/${nextLocale}${pathWithoutLocale || ''}`;
+    const destination = `/${nextLocale}${pathWithoutLocale || ''}`;
+    // Only carry known conversion choices. Query strings can contain personal data or tokens.
+    if (pathWithoutLocale === '/contact') {
+      const intent = new URLSearchParams(window.location.search).get('intent');
+      const allowed = ['service-review', 'professional-access', 'professional', 'enterprise-demo', 'enterprise', 'api', 'integration'];
+      if (intent && allowed.includes(intent)) return appendCampaignParams(`${destination}?intent=${intent}`);
+    }
+    return !pathWithoutLocale || pathWithoutLocale === '/contact' || pathWithoutLocale === '/demo/product-passport'
+      || pathWithoutLocale.startsWith('/resources/') || pathWithoutLocale.startsWith('/compare/')
+      ? appendCampaignParams(destination) : destination;
   };
 
   const onChange = (event: React.ChangeEvent<HTMLSelectElement>) => {

@@ -3,7 +3,6 @@ import {
   BadgeCheck,
   Bell,
   Building2,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   FileCheck2,
@@ -43,10 +42,6 @@ export default async function HomePage({ params }: HomePageProps) {
   const isRTL = DIRECTION[locale] === "rtl";
   const ForwardIcon = isRTL ? ChevronLeft : ChevronRight;
 
-  const proofPoints = isRTL
-    ? ["خطة مجانية دون بطاقة", "شهادات عربية وإنجليزية", "تحقق مباشر عبر QR"]
-    : ["Free plan, no card", "Arabic and English certificates", "Live QR verification"];
-
   const workflowSteps = isRTL
     ? [
         {
@@ -67,7 +62,7 @@ export default async function HomePage({ params }: HomePageProps) {
           icon: QrCode,
           eyebrow: "03 — الإثبات",
           title: "شارك شهادة وجواز منتج يمكن التحقق منهما.",
-          body: "يمسح المشتري رمز QR للتحقق من الحالة وفتح الشهادة وبدء المطالبة من نفس السجل.",
+          body: "بعد اعتماد الضمان وإصدار الشهادة، يمكن للعميل التحقق من السجل عبر رمز QR. وتبقى المستندات الخاصة لدى فريقك.",
           detail: "تجربة ثنائية اللغة جاهزة للجوال.",
         },
       ]
@@ -90,7 +85,7 @@ export default async function HomePage({ params }: HomePageProps) {
           icon: QrCode,
           eyebrow: "03 — Prove",
           title: "Share a certificate and verifiable product passport.",
-          body: "The buyer scans a QR code to verify status, open the certificate, and start a claim from the same record.",
+          body: "After approval and certificate issuance, the customer can verify the record by QR. Your team keeps the supporting files private.",
           detail: "Bilingual and ready for mobile use.",
         },
       ];
@@ -152,43 +147,33 @@ export default async function HomePage({ params }: HomePageProps) {
       <Navbar locale={locale} dictionary={dictionary} />
 
       <div>
-        <section className="overflow-hidden px-4 pb-16 pt-16 sm:px-6 sm:pb-20 sm:pt-20">
-          <div className="mx-auto max-w-[1160px]">
-            <div className="mx-auto max-w-[850px] text-center">
-              <p className="brand-eyebrow">
-                {isRTL ? "منصة تشغيل الضمانات للشركات والمشترين" : "Warranty operations for businesses and buyers"}
-              </p>
-              <h1 className="mt-5 text-[40px] font-semibold leading-[1.04] tracking-tight text-[#1d1d1f] sm:text-[58px] lg:text-[68px]">
-                {isRTL ? "أصدر كل ضمان. واجعل كل التزام قابلًا للتحقق." : "Issue every warranty. Keep every promise verifiable."}
+        <section className="bg-gradient-to-b from-white to-[#f0f6fc] px-4 py-12 sm:px-6 sm:py-16 lg:py-24">
+          <div className="mx-auto grid max-w-[1200px] items-center gap-10 lg:grid-cols-[1.06fr_1fr] lg:gap-14">
+            <div className="min-w-0">
+              <p className="brand-eyebrow">{isRTL ? "لمورّدي المعدات وفِرق الصيانة وخدمات ما بعد البيع" : "For equipment sellers and service teams"}</p>
+              <h1 className={isRTL ? "mt-5 text-[38px] font-bold leading-[1.35] text-[#102843] sm:text-[54px]" : "mt-5 text-[39px] font-semibold leading-[1.06] tracking-[-0.045em] text-[#102843] sm:text-[55px] xl:text-[64px]"}>
+                {isRTL ? "راجع الضمان قبل إرسال الفني." : "Check the warranty before you send a technician."}
               </h1>
-              <p className="mx-auto mt-6 max-w-[720px] text-[18px] leading-relaxed text-[#6e6e73] sm:text-[21px]">
-                {isRTL
-                  ? "أنشئ سجل الضمان والشهادة الثنائية ومسار المطالبة وجواز المنتج في منصة واحدة، ثم شارك إثباتًا يمكن للمشتري التحقق منه فورًا."
-                  : "Create the warranty record, bilingual certificate, claim path, and product passport in one platform, then give every buyer proof they can verify instantly."}
+              <p className="mt-5 max-w-[530px] text-[17px] leading-relaxed text-slate-600 sm:text-[19px]">
+                {isRTL ? "سواء كنت تبيع مضخات أو أجهزة تكييف أو مولدات، ابحث بالرقم التسلسلي لتراجع مدة الضمان والفاتورة ومحضر التركيب أثناء مكالمة العميل." : "Whether you sell pumps, air conditioners or generators, use the serial number to find warranty dates, the invoice and the installation report while the customer is on the line."}
               </p>
-              <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
-                <TrackedLink href={`/${locale}/auth?tab=signup`} cta="hero_create_first_warranty" locale={locale} location="home_hero" className="brand-action-primary">
-                  {isRTL ? "أنشئ أول ضمان" : "Create your first warranty"}
-                  <ForwardIcon className="h-4 w-4" aria-hidden="true" />
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <TrackedLink href={`/${locale}/demo/product-passport`} cta="service_demo" locale={locale} location="home_hero" className="brand-action-primary text-center">
+                  {isRTL ? "جرّب مكالمة صيانة" : "Try a service call"}
+                  <ForwardIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </TrackedLink>
-                <TrackedLink href={`/${locale}/demo/product-passport`} cta="hero_live_passport" locale={locale} location="home_hero" className="brand-action-secondary">
-                  {isRTL ? "شاهد جواز منتج مباشر" : "View a live product passport"}
-                  <ForwardIcon className="h-4 w-4" aria-hidden="true" />
+                <TrackedLink href={`/${locale}/contact?intent=service-review`} cta="service_review" locale={locale} location="home_hero" className="brand-action-secondary text-center">
+                  {isRTL ? "اطلب مراجعة لمدة ١٥ دقيقة" : "Request a 15-minute review"}
                 </TrackedLink>
               </div>
-              <div className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2 text-[12px] font-medium text-[#6e6e73] sm:text-[13px]">
-                {proofPoints.map((point) => (
-                  <span key={point} className="inline-flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#248a3d]" aria-hidden="true" />
-                    {point}
-                  </span>
-                ))}
-              </div>
+              <p className="mt-5 text-sm leading-6 text-slate-600">
+                {isRTL ? "لا تحتاج إلى حساب للتجربة. " : "No signup needed for the demo. "}
+                <TrackedLink href={`/${locale}/auth?tab=signup&account=consumer`} cta="hero_personal" locale={locale} location="home_hero" className="font-semibold text-[#0062bc] underline underline-offset-4">
+                  {isRTL ? "تتبّع ضماناتك الشخصية" : "Track personal warranties"}
+                </TrackedLink>
+              </p>
             </div>
-
-            <div className="mt-12 sm:mt-14">
-              <WarrantyProofPreview isRTL={isRTL} />
-            </div>
+            <WarrantyProofPreview locale={locale} />
           </div>
         </section>
 
@@ -198,12 +183,12 @@ export default async function HomePage({ params }: HomePageProps) {
               <div className="lg:sticky lg:top-28 lg:self-start">
                 <p className="brand-eyebrow">{isRTL ? "مسار واحد متصل" : "One connected record"}</p>
                 <h2 className="mt-4 text-[34px] font-semibold leading-tight tracking-tight text-[#1d1d1f] sm:text-[44px]">
-                  {isRTL ? "من الإصدار إلى المطالبة دون فجوات." : "From issue to claim, without the gaps."}
+                  {isRTL ? "من تسليم المعدّة إلى أول طلب صيانة." : "From equipment handover to the next service call."}
                 </h2>
                 <p className="mt-5 text-[17px] leading-relaxed text-[#6e6e73]">
                   {isRTL
-                    ? "يحل Warrantee محل الجداول والملفات المنفصلة بسجل واحد يحافظ على الملكية والأدلة والقرارات ومسار التحقق."
-                    : "Warrantee replaces disconnected spreadsheets and files with one record that keeps ownership, evidence, decisions, and verification together."}
+                    ? "عند التركيب، احفظ الرقم التسلسلي والتواريخ وإثبات الشراء معًا. وعندما يتصل العميل، يستطيع فريقك مطابقة السجل مع شروط الضمان."
+                    : "At installation, save the serial number, dates and proof of purchase together. When the customer calls, your team can check the record against the warranty terms."}
                 </p>
               </div>
 
@@ -229,54 +214,12 @@ export default async function HomePage({ params }: HomePageProps) {
           </div>
         </section>
 
-        <section className="px-4 py-20 sm:px-6 sm:py-24">
-          <div className="mx-auto grid max-w-[1080px] gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-            <div className="rounded-[28px] bg-[#1d1d1f] p-6 text-white sm:p-8">
-              <div className="flex items-start justify-between gap-6">
-                <div>
-                  <p className="text-[12px] font-semibold uppercase tracking-[0.16em] text-white/55">{isRTL ? "جواز المنتج" : "Product passport"}</p>
-                  <h3 className="mt-3 max-w-sm text-[28px] font-semibold leading-tight sm:text-[34px]">
-                    {isRTL ? "نقطة تحقق واحدة للمشتري وفريق الخدمة." : "One verification point for the buyer and service team."}
-                  </h3>
-                </div>
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white text-[#1d1d1f]">
-                  <QrCode className="h-10 w-10" aria-hidden="true" />
-                </div>
-              </div>
-              <div className="mt-10 grid gap-3 border-t border-white/10 pt-6 sm:grid-cols-2">
-                {[isRTL ? "التحقق من الحالة" : "Verify coverage", isRTL ? "فتح الشهادة" : "Open certificate", isRTL ? "بدء المطالبة" : "Start a claim", isRTL ? "متابعة طلب التمديد" : "Track an extension request"].map((label) => (
-                  <p key={label} className="flex items-center gap-2 text-[13px] text-white/75">
-                    <CheckCircle2 className="h-4 w-4 text-[#5ac8fa]" aria-hidden="true" />
-                    {label}
-                  </p>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <p className="brand-eyebrow">{isRTL ? "إثبات يراه العميل" : "Proof your customer can see"}</p>
-              <h2 className="mt-4 text-[34px] font-semibold leading-tight tracking-tight text-[#1d1d1f] sm:text-[44px]">
-                {isRTL ? "الشهادة ليست نهاية المسار. إنها بداية العلاقة." : "The certificate is not the end. It is the start of the relationship."}
-              </h2>
-              <p className="mt-5 text-[17px] leading-relaxed text-[#6e6e73]">
-                {isRTL
-                  ? "يبقى جواز المنتج متصلًا بسجل الضمان، فيعرف المشتري ما هو نشط وما هي الأدلة وما الخطوة التالية دون مراسلات إضافية."
-                  : "The product passport stays connected to the warranty record, so buyers can see what is active, what proves it, and what to do next without another email thread."}
-              </p>
-              <TrackedLink href={`/${locale}/demo/product-passport`} cta="passport_proof_demo" locale={locale} location="home_passport" className="brand-action-secondary mt-8">
-                {isRTL ? "افتح النموذج المباشر" : "Open the live sample"}
-                <ForwardIcon className="h-4 w-4" aria-hidden="true" />
-              </TrackedLink>
-            </div>
-          </div>
-        </section>
-
         <section className="border-y border-black/[0.06] bg-[#fbfbfd] px-4 py-16 sm:px-6">
           <div className="mx-auto max-w-[1080px]">
             <div className="mx-auto max-w-[680px] text-center">
-              <p className="brand-eyebrow">{isRTL ? "ثقة قابلة للفحص" : "Inspectable trust"}</p>
+              <p className="brand-eyebrow">{isRTL ? "الصلاحيات والخصوصية" : "Access and privacy"}</p>
               <h2 className="mt-4 text-[32px] font-semibold tracking-tight text-[#1d1d1f] sm:text-[40px]">
-                {isRTL ? "الثقة تأتي من السجل، لا من الادعاء." : "Trust comes from the record, not the claim."}
+                {isRTL ? "من يمكنه الاطلاع على السجل؟" : "Who can see the record?"}
               </h2>
             </div>
             <div className="mt-12 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
@@ -349,16 +292,16 @@ export default async function HomePage({ params }: HomePageProps) {
           <div className="mx-auto max-w-[760px] text-center">
             <Bell className="mx-auto h-7 w-7 text-[#5ac8fa]" aria-hidden="true" />
             <h2 className="mt-5 text-[36px] font-semibold leading-tight tracking-tight sm:text-[48px]">
-              {isRTL ? "أنشئ أول سجل يمكن الاعتماد عليه." : "Create the first record you can rely on."}
+              {isRTL ? "كيف يتعامل فريقك مع طلبات صيانة الضمان؟" : "How does your team handle a warranty call?"}
             </h2>
             <p className="mx-auto mt-5 max-w-[620px] text-[17px] leading-relaxed text-white/65">
               {isRTL
-                ? "ابدأ مجانًا دون بطاقة. أنشئ الضمان، أرفق الإثبات، وشارك جواز المنتج من نفس المسار."
-                : "Start free without a card. Create the warranty, attach the evidence, and share the product passport from the same flow."}
+                ? "نراجع معكم خطوات مكالمة صيانة سابقة خلال ١٥ دقيقة باستخدام مثال افتراضي، دون الحاجة إلى ملفات العملاء."
+                : "Walk through one past service call with us in 15 minutes. We’ll compare the steps using a fictional example. No customer files needed."}
             </p>
             <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
-              <TrackedLink href={`/${locale}/auth?tab=signup`} cta="bottom_create_first_warranty" locale={locale} location="home_bottom_cta" className="brand-action-primary">
-                {isRTL ? "أنشئ أول ضمان" : "Create your first warranty"}
+              <TrackedLink href={`/${locale}/contact?intent=service-review`} cta="service_review" locale={locale} location="home_bottom_cta" className="brand-action-primary">
+                {isRTL ? "اطلب مراجعة لفريقك" : "Request a team review"}
                 <ForwardIcon className="h-4 w-4" aria-hidden="true" />
               </TrackedLink>
               <a href="mailto:hello@warrantee.io" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/20 px-6 py-3 text-[15px] font-semibold text-white transition hover:bg-white/10">

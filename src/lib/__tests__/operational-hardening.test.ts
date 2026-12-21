@@ -403,7 +403,10 @@ describe("operational hardening", () => {
     expect(docs).toContain("npm run campaign:links");
     expect(docs).toContain("Do not place names, emails, phone numbers");
     expect(homePage).not.toContain('href={`/${locale}/auth`}');
-    expect(homePage).toContain('href={`/${locale}/auth?tab=signup`}');
+    expect(homePage).toContain('href={`/${locale}/contact?intent=service-review`}');
+    expect(homePage).toContain('href={`/${locale}/demo/product-passport`}');
+    expect(homePage).toContain('/auth?tab=signup&account=business');
+    expect(homePage).toContain('/auth?tab=signup&account=consumer');
     expect(homePage).toContain('location="home_pricing"');
     expect(homePage).toContain('location="home_bottom_cta"');
   });

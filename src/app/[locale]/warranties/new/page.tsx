@@ -678,13 +678,22 @@ export default function NewWarrantyPage() {
         <CheckCircle size={40} className="text-green-600" />
       </div>
       <h2 className="text-2xl font-bold text-navy">{isRTL ? "\u062a\u0645 \u0625\u0646\u0634\u0627\u0621 \u0627\u0644\u0636\u0645\u0627\u0646 \u0628\u0646\u062c\u0627\u062d!" : "Warranty Created Successfully!"}</h2>
-      <p className="text-gray-600">{isRTL ? "\u064a\u0645\u0643\u0646\u0643 \u0627\u0644\u0622\u0646 \u0639\u0631\u0636 \u0627\u0644\u0636\u0645\u0627\u0646 \u0648\u0625\u062f\u0627\u0631\u062a\u0647 \u0645\u0646 \u0644\u0648\u062d\u0629 \u0627\u0644\u062a\u062d\u0643\u0645." : "You can now view and manage the warranty from your dashboard."}</p>
+      {accountType === "business" && createdWarrantyId ? (
+        <div className="mx-auto max-w-lg space-y-4 rounded-xl bg-blue-50 p-5 text-navy">
+          <p>{isRTL ? "حفظت السجل. تحقّق من حالة الاعتماد قبل إصدار الشهادة للعميل. يراجع الطلب مسؤول الشركة أو شخص مخوّل بالاعتماد." : "Record saved. Check approval before issuing a certificate. A company admin or authorized approver can review this record."}</p>
+          <a href={`/${locale}/approval/${createdWarrantyId}`} className="brand-action-primary">
+            {isRTL ? "راجع حالة الاعتماد" : "Check approval status"}
+          </a>
+        </div>
+      ) : (
+        <p className="text-gray-600">{isRTL ? "يمكنك الآن عرض الضمان وإدارته من لوحة التحكم." : "You can now view and manage the warranty from your dashboard."}</p>
+      )}
       {completionNotice ? (
         <div className="mx-auto max-w-xl rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           {completionNotice}
         </div>
       ) : null}
-      <div className="flex gap-3 justify-center">
+      <div className="flex flex-wrap gap-3 justify-center">
         <button onClick={() => router.push(`/${locale}/warranties/${createdWarrantyId}`)}
           className="bg-[#0071e3] hover:bg-[#0077ED] text-white font-semibold py-3 px-6 rounded-lg transition">
           {isRTL ? "\u0639\u0631\u0636 \u0627\u0644\u0636\u0645\u0627\u0646" : "View Warranty"}

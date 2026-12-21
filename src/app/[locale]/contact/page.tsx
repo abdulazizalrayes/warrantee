@@ -5,7 +5,8 @@ import { SearchableSelect } from '@/components/SearchableSelect';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Mail, MessageCircle, Phone, Send } from 'lucide-react';
-import { trackContactForm } from '@/lib/ga4-events';
+import { registeredCampaign } from '@/lib/analytics-payload';
+import { readCampaignParams, trackContactForm } from '@/lib/ga4-events';
 import {
   WARRANTEE_PHONE_DISPLAY,
   WARRANTEE_PHONE_TEL_URL,
@@ -24,8 +25,8 @@ export default function ContactPage() {
   const dictionary = getDictionary(locale);
   const copy = isRTL
     ? {
-        sentTitle: 'تم إرسال الرسالة',
-        sentBody: 'شكرًا لتواصلك معنا. سنعود إليك خلال 24 ساعة عمل.',
+        sentTitle: 'تم استلام طلبك',
+        sentBody: 'حفظنا طلبك. احتفظ برقم المرجع للمتابعة معنا.',
         home: 'العودة للرئيسية',
         error: 'تعذر إرسال النموذج الآن. يمكنك مراسلتنا مباشرة على hello@warrantee.io.',
         title: 'تواصل معنا',
@@ -57,8 +58,8 @@ export default function ContactPage() {
         },
       }
     : {
-        sentTitle: 'Message Sent!',
-        sentBody: "Thank you for reaching out. We'll get back to you within 24 business hours.",
+        sentTitle: 'Request received',
+        sentBody: "Your request is saved. Keep this reference for follow-up.",
         home: 'Back to Home',
         error: 'We could not submit the form right now. You can still email hello@warrantee.io directly.',
         title: 'Contact Us',
@@ -96,12 +97,28 @@ export default function ContactPage() {
     subject: 'general',
     message: '',
   });
-  const [submitted, setSubmitted] = useState(false);
+  const [directReview, setDirectReview] = useState(false);
+  const [receipt, setReceipt] = useState('');
+  const review = formData.subject === 'service-review';
+  const reviewLabel = isRTL ? 'مراجعة إجراءات صيانة الضمان' : 'Warranty service review';
+  const reviewMessage = isRTL
+    ? 'أرغب في مراجعة إجراءات صيانة الضمان لمدة ١٥ دقيقة باستخدام مثال افتراضي.'
+    : 'Please contact me for a 15-minute warranty service review using a fictional example.';
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     const intent = new URLSearchParams(window.location.search).get('intent');
+    if (intent === 'service-review') {
+      setDirectReview(true);
+      setFormData((current) => ({ ...current, subject: 'service-review' }));
+    }
+    if (intent === 'professional-access' || intent === 'professional') {
+      setFormData((current) => ({
+        ...current, subject: 'professional',
+        message: current.message || (isRTL ? 'أرغب في مناقشة تفعيل الخطة الاحترافية لفريقي.' : 'I would like to discuss Professional access for my team.'),
+      }));
+    }
     if (intent === 'enterprise-demo' || intent === 'enterprise') {
       setFormData((current) => ({
         ...current,
@@ -124,28 +141,43 @@ export default function ContactPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting) return;
+    if (formData.name.trim().length < 2 || (review && !formData.company.trim()) || (!review && formData.message.trim().length < 10)) {
+      setError(isRTL ? 'أكمل الحقول المطلوبة وتحقق من طول النص.' : 'Check the required fields and text lengths.');
+      return;
+    }
     setSubmitting(true);
     setError('');
     try {
       const response = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          message: review ? [reviewMessage, formData.message.trim()].filter(Boolean).join('\n') : formData.message,
+          campaign: registeredCampaign(readCampaignParams().utm_campaign),
+          locale,
+        }),
       });
       if (!response.ok) {
         throw new Error('Unable to submit form');
       }
-      trackContactForm(formData.subject);
-      setSubmitted(true);
+      const saved = await response.json();
+      const reference = saved?.ticket?.ticket_number;
+      if (saved?.success !== true || typeof reference !== 'string' || !/^SUP-[A-Z0-9]{1,32}$/.test(reference)) {
+        throw new Error('Missing confirmation');
+      }
+      setReceipt(reference);
     } catch {
       setError(copy.error);
-      window.location.href = `mailto:hello@warrantee.io?subject=${encodeURIComponent(formData.subject)}&body=${encodeURIComponent(formData.message)}`;
+      return;
     } finally {
       setSubmitting(false);
     }
+    trackContactForm(formData.subject);
   }
 
-  if (submitted) {
+  if (receipt) {
     return (
       <div dir={isRTL ? 'rtl' : 'ltr'} className="min-h-screen bg-[#fbfbfd] text-[#1d1d1f]">
         <Navbar locale={locale} dictionary={dictionary} />
@@ -156,7 +188,7 @@ export default function ContactPage() {
             </div>
             <h1 className="text-3xl font-bold text-[#1d1d1f] mb-4">{copy.sentTitle}</h1>
             <p className="text-[#6e6e73] mb-8">
-              {copy.sentBody}
+              {copy.sentBody} <bdi className="font-mono font-semibold text-navy">{receipt}</bdi>
             </p>
             <a
               href={`/${locale}`}
@@ -175,26 +207,27 @@ export default function ContactPage() {
     <div dir={isRTL ? 'rtl' : 'ltr'} className="min-h-screen bg-[#fbfbfd] text-[#1d1d1f]">
       <Navbar locale={locale} dictionary={dictionary} />
       <PageViewTracker pageName="contact_page" pageType="marketing" locale={locale} />
-      <section className="pt-24 pb-12 px-4 sm:px-6 lg:px-8 text-center bg-[#fbfbfd]">
+      <section className="pt-12 pb-8 px-4 sm:px-6 lg:px-8 text-center bg-[#fbfbfd]">
         <div className="max-w-3xl mx-auto">
-          <h1 className="text-5xl font-bold text-navy tracking-tight mb-4">{copy.title}</h1>
+          <h1 className="text-3xl sm:text-5xl font-bold text-navy tracking-tight mb-4">{review ? reviewLabel : copy.title}</h1>
           <p className="text-xl text-navy/60">
-            {copy.subtitle}
+            {review ? (isRTL ? 'نراجع مع فريقك مكالمة صيانة واحدة خلال ١٥ دقيقة. سنراسلك لتنسيق الموعد. لا تحتاج إلى حساب أو ملفات عملاء.' : 'Walk through one warranty call in 15 minutes. We’ll email you to arrange a time. No account or customer files needed.') : copy.subtitle}
           </p>
         </div>
       </section>
 
+      {!review && (
       <section className="px-4 sm:px-6 lg:px-8 pb-8">
-        <div className="max-w-6xl mx-auto grid md:grid-cols-3 gap-6">
-          <div className="bg-white rounded-2xl border-2 border-[#0071e3]/20 p-8 text-center hover:border-[#0071e3]/40 transition-colors">
+        <div className="max-w-6xl mx-auto grid lg:grid-cols-3 gap-6">
+          <div className="bg-white rounded-2xl border-2 border-[#0071e3]/20 p-5 text-center hover:border-[#0071e3]/40 transition-colors">
             <Mail className="w-10 h-10 text-[#0071e3] mx-auto mb-4" />
             <h3 className="font-bold text-lg text-navy mb-2">{copy.email}</h3>
             <p className="text-navy/60 text-sm mb-3">{copy.emailHint}</p>
-            <a href="mailto:hello@warrantee.io" className="text-[#0071e3] font-semibold hover:underline">
+            <a href="mailto:hello@warrantee.io" className="break-words text-[#0071e3] font-semibold hover:underline">
               hello@warrantee.io
             </a>
           </div>
-          <div className="bg-white rounded-2xl border-2 border-[#0071e3]/20 p-8 text-center hover:border-[#0071e3]/40 transition-colors">
+          <div className="bg-white rounded-2xl border-2 border-[#0071e3]/20 p-5 text-center hover:border-[#0071e3]/40 transition-colors">
             <Phone className="w-10 h-10 text-[#0071e3] mx-auto mb-4" />
             <h3 className="font-bold text-lg text-navy mb-2">{copy.phone}</h3>
             <p className="text-navy/60 text-sm mb-3">{copy.phoneHint}</p>
@@ -204,12 +237,12 @@ export default function ContactPage() {
               locale={locale}
               location="contact_page"
               dir="ltr"
-              className="text-[#0071e3] font-semibold hover:underline"
+              className="break-words text-[#0071e3] font-semibold hover:underline"
             >
               {WARRANTEE_PHONE_DISPLAY}
             </ContactActionLink>
           </div>
-          <div className="bg-white rounded-2xl border-2 border-navy/10 p-8 text-center hover:border-navy/20 transition-colors">
+          <div className="bg-white rounded-2xl border-2 border-navy/10 p-5 text-center hover:border-navy/20 transition-colors">
             <MessageCircle className="w-10 h-10 text-[#0071e3] mx-auto mb-4" />
             <h3 className="font-bold text-lg text-navy mb-2">{copy.whatsapp}</h3>
             <p className="text-navy/60 text-sm mb-3">{copy.whatsappHint}</p>
@@ -220,7 +253,7 @@ export default function ContactPage() {
               location="contact_page"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#0071e3] font-semibold hover:underline"
+              className="break-words text-[#0071e3] font-semibold hover:underline"
             >
               {copy.whatsappAction}
             </ContactActionLink>
@@ -228,12 +261,13 @@ export default function ContactPage() {
         </div>
       </section>
 
+      )}
       <section className="px-4 sm:px-6 lg:px-8 pb-20">
         <div className="max-w-2xl mx-auto">
-          <h2 className="text-2xl font-bold text-navy mb-6">{copy.formTitle}</h2>
-          <form method="post" onSubmit={handleSubmit} className="bg-white rounded-2xl border border-navy/5 p-8 space-y-5">
+          <h2 className={review ? "sr-only" : "text-2xl font-bold text-navy mb-6"}>{copy.formTitle}</h2>
+          <form method="post" onSubmit={handleSubmit} className="bg-white rounded-2xl border border-navy/5 p-5 sm:p-8 space-y-5">
             {error ? (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                 {error}
               </div>
             ) : null}
@@ -242,7 +276,7 @@ export default function ContactPage() {
                 <label htmlFor="contact-name" className="block text-sm font-semibold text-navy mb-1.5">{copy.name}</label>
                 <input
                   id="contact-name"
-                  name="name"
+                  name="name" minLength={2} maxLength={120}
                   type="text"
                   autoComplete="name"
                   required
@@ -256,7 +290,7 @@ export default function ContactPage() {
                 <label htmlFor="contact-email" className="block text-sm font-semibold text-navy mb-1.5">{copy.email} *</label>
                 <input
                   id="contact-email"
-                  name="email"
+                  name="email" maxLength={254}
                   type="email"
                   autoComplete="email"
                   required
@@ -267,21 +301,21 @@ export default function ContactPage() {
                 />
               </div>
             </div>
-            <div className="grid md:grid-cols-2 gap-5">
+            <div className={directReview ? undefined : "grid md:grid-cols-2 gap-5"}>
               <div>
-                <label htmlFor="contact-company" className="block text-sm font-semibold text-navy mb-1.5">{copy.company}</label>
+                <label htmlFor="contact-company" className="block text-sm font-semibold text-navy mb-1.5">{copy.company}{review ? ' *' : ''}</label>
                 <input
                   id="contact-company"
-                  name="company"
+                  name="company" required={review} maxLength={200}
                   type="text"
                   autoComplete="organization"
                   value={formData.company}
                   onChange={(e) => setFormData({ ...formData, company: e.target.value })}
                   className="w-full px-4 py-3 rounded-xl border border-navy/10 focus:outline-none focus:border-[#0071e3] focus:ring-2 focus:ring-[#0071e3]/20 text-sm"
-                  placeholder={copy.companyPlaceholder}
+                  placeholder={review ? copy.company : copy.companyPlaceholder}
                 />
               </div>
-              <div>
+              {!directReview && <div>
                 <label htmlFor="contact-subject" className="block text-sm font-semibold text-navy mb-1.5">{copy.subject}</label>
                 <SearchableSelect
                   id="contact-subject"
@@ -290,6 +324,8 @@ export default function ContactPage() {
                   onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                   className="w-full px-4 py-3 rounded-xl border border-navy/10 focus:outline-none focus:border-[#0071e3] focus:ring-2 focus:ring-[#0071e3]/20 text-sm"
                 >
+                  <option value="service-review">{reviewLabel}</option>
+                  <option value="professional">{isRTL ? 'تفعيل الخطة الاحترافية' : 'Professional access'}</option>
                   <option value="general">{copy.subjects.general}</option>
                   <option value="support">{copy.subjects.support}</option>
                   <option value="partnership">{copy.subjects.partnership}</option>
@@ -297,19 +333,21 @@ export default function ContactPage() {
                   <option value="api">{copy.subjects.api}</option>
                   <option value="press">{copy.subjects.press}</option>
                 </SearchableSelect>
-              </div>
+              </div>}
             </div>
             <div>
-              <label htmlFor="contact-message" className="block text-sm font-semibold text-navy mb-1.5">{copy.message}</label>
+              <label htmlFor="contact-message" className="block text-sm font-semibold text-navy mb-1.5">{review ? (isRTL ? 'ما الذي يؤخّر الرد على العميل؟ (اختياري)' : 'What slows down a warranty call? (optional)') : copy.message}</label>
               <textarea
                 id="contact-message"
                 name="message"
-                required
+                required={!review}
+                minLength={review ? undefined : 10}
+                maxLength={review ? 3800 : 4000}
                 value={formData.message}
                 onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                rows={5}
+                rows={review ? 2 : 5}
                 className="w-full px-4 py-3 rounded-xl border border-navy/10 focus:outline-none focus:border-[#0071e3] focus:ring-2 focus:ring-[#0071e3]/20 text-sm resize-vertical"
-                placeholder={copy.messagePlaceholder}
+                placeholder={review ? (isRTL ? 'مثلًا، نحتاج إلى طلب فاتورة الشراء مرة أخرى.' : 'For example, we have to ask the customer for the invoice again.') : copy.messagePlaceholder}
               />
             </div>
             <button
@@ -317,9 +355,21 @@ export default function ContactPage() {
               disabled={submitting}
               className="px-8 py-3 bg-[#0071e3] text-white font-semibold rounded-full hover:bg-[#0077ED] transition-all inline-flex items-center gap-2"
             >
-              {submitting ? copy.sending : copy.submit}
+              {submitting ? copy.sending : review ? (isRTL ? 'اطلب المراجعة' : 'Request my review') : copy.submit}
               <Send className="w-4 h-4" />
             </button>
+            {directReview && (
+              <button type="button" className="block text-sm text-slate-600 underline" onClick={() => {
+                setDirectReview(false);
+                setFormData((current) => ({ ...current, subject: 'general' }));
+                const url = new URL(window.location.href);
+                url.searchParams.delete('intent');
+                window.history.replaceState(null, '', url);
+              }}>
+                {isRTL ? 'لديّ استفسار آخر' : 'I have a different question'}
+              </button>
+            )}
+            {review && <p className="text-sm text-slate-600">{isRTL ? 'للتواصل عبر البريد ' : 'Prefer email? '}<a href="mailto:hello@warrantee.io" className="break-words underline">hello@warrantee.io</a></p>}
           </form>
         </div>
       </section>

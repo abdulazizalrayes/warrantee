@@ -1,4 +1,3 @@
-import Link from "next/link";
 import {
   ArrowRight,
   BadgeCheck,
@@ -8,6 +7,8 @@ import {
   Shield,
 } from "lucide-react";
 import { Footer } from "@/components/Footer";
+import { TrackedLink } from "@/components/TrackedLink";
+import { PageViewTracker } from "@/components/PageViewTracker";
 import { Navbar } from "@/components/Navbar";
 import { DIRECTION, getDictionary, normalizeLocale } from "@/lib/i18n";
 import {
@@ -86,7 +87,11 @@ export function SeoContentTemplate({ locale: localeParam, page }: SeoContentTemp
   const dictionary = getDictionary(locale);
   const isRTL = DIRECTION[locale] === "rtl";
   const isApiPage = page.slug === "erp-warranty-api-integration";
-  const primaryHref = isApiPage ? `/${locale}/api-docs` : `/${locale}/auth?tab=signup`;
+  const primaryHref = isApiPage ? `/${locale}/api-docs`
+    : page.slug === "warranty-extension-marketplace" ? `/${locale}/pricing`
+    : page.slug === "recall-asset-lifecycle-intelligence" ? `/${locale}/features`
+    : `/${locale}/auth?tab=signup&account=business`;
+  const contactHref = `/${locale}/contact?intent=${isApiPage ? "integration" : "service-review"}`;
 
   return (
     <div dir={isRTL ? "rtl" : "ltr"} className="min-h-screen bg-[#fbfbfd] text-[#1d1d1f]">
@@ -103,6 +108,7 @@ export function SeoContentTemplate({ locale: localeParam, page }: SeoContentTemp
         dangerouslySetInnerHTML={{ __html: JSON.stringify(buildBreadcrumbJsonLd(page, contentLocale)) }}
       />
       <Navbar locale={locale} dictionary={dictionary} />
+      <PageViewTracker pageName={page.kind === "compare" ? "comparison" : "resource"} pageType="marketing" locale={locale} />
       <div>
         <section className="px-4 py-20 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-5xl">
@@ -120,19 +126,19 @@ export function SeoContentTemplate({ locale: localeParam, page }: SeoContentTemp
                 {page.audience[contentLocale]}
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Link
+                <TrackedLink cta="resource_primary" location="resource" locale={locale}
                   href={primaryHref}
                   className="inline-flex items-center justify-center rounded-full bg-[#0071e3] px-6 py-3 text-[15px] font-medium text-white transition-colors hover:bg-[#0077ED]"
                 >
                   {page.cta[contentLocale].primary}
                   <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  href={`/${locale}/contact`}
+                </TrackedLink>
+                <TrackedLink cta="resource_contact" location="resource" locale={locale}
+                  href={contactHref}
                   className="inline-flex items-center justify-center rounded-full border border-[#d2d2d7] px-6 py-3 text-[15px] font-medium text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7]"
                 >
-                  {contentLocale === "ar" ? "تواصل معنا" : "Contact us"}
-                </Link>
+                  {isApiPage ? (isRTL ? "ناقش التكامل" : "Discuss integration") : (isRTL ? "اطلب مراجعة لفريقك" : "Request a team review")}
+                </TrackedLink>
               </div>
             </div>
           </div>
@@ -192,6 +198,11 @@ export function SeoContentTemplate({ locale: localeParam, page }: SeoContentTemp
                   {page.cta[contentLocale].title}
                 </h2>
                 <p className="mt-3 text-[16px] leading-8 text-[#6e6e73]">{page.cta[contentLocale].body}</p>
+                <TrackedLink href={isApiPage ? contactHref : `/${locale}/demo/product-passport`}
+                  cta={isApiPage ? "resource_contact" : "service_demo"} location="resource" locale={locale}
+                  className="mt-4 inline-block font-semibold text-[#0062bc] underline underline-offset-4">
+                  {isApiPage ? (isRTL ? "ناقش التكامل" : "Discuss integration") : (isRTL ? "جرّب مكالمة صيانة" : "Try a sample service call")}
+                </TrackedLink>
               </div>
             </div>
           </div>

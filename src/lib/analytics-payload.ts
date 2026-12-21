@@ -15,13 +15,16 @@ const statuses = ["draft", "pending_approval", "active", "approved", "rejected",
 const reports = ["warranty_summary", "expiry_forecast", "claims_overview", "supplier_performance"];
 const ranges = ["7d", "30d", "90d", "12m", "all"];
 const ctas = [
+  "service_demo", "service_review", "hero_personal", "demo_business", "resource_primary", "resource_contact",
+  "sample_call", "sample_desk", "sample_buyer",
   "hero_create_first_warranty", "hero_live_passport", "passport_proof_demo", "home_pricing_details",
   "bottom_create_first_warranty", "pricing_plan_cta", "pricing_personal", "seller_application_submit_attempt",
   "contact_phone", "contact_whatsapp", "home_pricing_personal-free", "home_pricing_business-free",
   "home_pricing_professional", "home_pricing_enterprise",
 ];
-const locations = ["home_hero", "home_passport", "home_pricing", "home_bottom_cta", "pricing_plan_card", "footer", "contact_page"];
+const locations = ["service_demo", "resource", "home_hero", "home_passport", "home_pricing", "home_bottom_cta", "pricing_plan_card", "footer", "contact_page"];
 const pageTypes: Record<string, string> = {
+  service_demo: "marketing", resource: "marketing", comparison: "marketing",
   home: "marketing", pricing: "marketing", contact_page: "marketing", auth_portal: "authentication",
   approval_workflow: "workflow", approval_detail: "workflow_detail", documents_library: "operations",
   extensions: "operations", notifications_center: "operations", warranties: "operations",
@@ -46,9 +49,17 @@ function destination(value: unknown): string | null {
 const campaignValues: Record<string, readonly string[]> = {
   utm_source: ["manual_outreach", "partner_outreach", "partner", "linkedin", "codex_qa", "qa", "monitoring"],
   utm_medium: ["direct"],
-  utm_campaign: ["seller_pilot_sep_2026", "business_pilot_sep_2026", "integration_pilot_sep_2026", "seller_pilot_july_2026", "business_pilot_july_2026", "seller_outreach", "codex_qa"],
+  utm_campaign: ["service_desk_dec_2026", "seller_pilot_sep_2026", "business_pilot_sep_2026", "integration_pilot_sep_2026", "seller_pilot_july_2026", "business_pilot_july_2026", "seller_outreach", "codex_qa"],
   ref: ["founder", "codex_qa", "qa", "monitoring"],
 };
+
+export function isRegisteredCampaignParam(key: string, value: string) {
+  return Object.prototype.hasOwnProperty.call(campaignValues, key) && campaignValues[key].includes(value);
+}
+
+export function registeredCampaign(value: unknown): string | undefined {
+  return typeof value === "string" && isRegisteredCampaignParam("utm_campaign", value) ? value : undefined;
+}
 
 export const serverFunnelEvents = new Set([
   "page_view", "auth_intent", "funnel_cta_click", "whatsapp_click", "signup_submit", "sign_up",
@@ -183,7 +194,7 @@ export function sanitizeAnalyticsPayload(event: string, value: unknown, trafficC
       if (event === "extension_request") enumField("mode", ["seller_offer_checkout", "seller_quote_request"]);
       break;
     case "document_view": fixed("evidence", "warranty_document_opened"); enumField("file_type", mimeTypes); break;
-    case "contact_form_submit": fixed("engagement", "contact_form_submit"); enumField("subject", ["general", "support", "partnership", "enterprise", "api", "press"]); break;
+    case "contact_form_submit": fixed("engagement", "contact_form_submit"); enumField("subject", ["service-review", "professional", "general", "support", "partnership", "enterprise", "api", "press"]); break;
     case "view_item": {
       fixed("engagement"); enumField("event_label", ["pricing_page_view", "feature_page_view"]);
       if (output.event_label === "pricing_page_view") { const selected = plan(input.plan); if (selected) output.plan = selected; }

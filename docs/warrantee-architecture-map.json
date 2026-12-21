@@ -299,7 +299,7 @@
       "layer": "experience",
       "kind": "web_surface",
       "status": "active",
-      "responsibility": "Marketing, pricing, FAQ, guides, resources, contact, seller application, and demo content.",
+      "responsibility": "Bilingual equipment service walkthrough with fictional desk and customer views, typed review requests, personal and business signup paths, pricing, FAQ, guides, resources and seller applications.",
       "code_refs": [
         "src/app/[locale]/page.tsx",
         "src/app/[locale]/features/page.tsx",
@@ -702,7 +702,7 @@
       "layer": "domain",
       "kind": "domain_service",
       "status": "active",
-      "responsibility": "Validate public contact or seller submissions, persist support/lead state, email the owner, and synchronize Twenty CRM non-blockingly.",
+      "responsibility": "Confirm a saved contact ticket before acknowledgment. Attempt owner email, CRM sync and funnel logging after response, recording bounded delivery status. Seller applications still use a separate intake.",
       "code_refs": [
         "src/app/api/contact/route.ts",
         "src/app/api/seller/applications/route.ts",
@@ -2482,13 +2482,13 @@
       "name": "Contact and seller lead intake",
       "actor": "Visitor or seller",
       "entry": "/[locale]/contact or /[locale]/seller/register",
-      "terminal_outcome": "Durable Warrantee lead/support state, owner notification, and non-blocking CRM contact.",
+      "terminal_outcome": "Durable request receipt. Owner notification and CRM sync are best-effort follow-up, not proof of qualification.",
       "status": "implemented",
       "steps": [
         {
           "order": 1,
           "component": "public_web",
-          "action": "Visitor submits a validated contact or seller form.",
+          "action": "Visitor can try a fictional service call and request a team review without signup, or submit a contact or seller form.",
           "control": "Same-origin and contact rate limit."
         },
         {
@@ -2501,7 +2501,7 @@
           "order": 3,
           "component": "postgres",
           "action": "Support ticket or seller application is persisted first.",
-          "control": "Internal record remains source of truth if providers fail."
+          "control": "A contact receipt requires a saved ticket. Registered campaign and sales intent are allowlisted. Provider failures leave ticket status for review."
         },
         {
           "order": 4,
@@ -2518,12 +2518,13 @@
         {
           "order": 6,
           "component": "audit_and_usage",
-          "action": "Privacy-safe conversion event is recorded.",
+          "action": "The contact API owns the first-party contact receipt event. Consented browser analytics are separate.",
           "control": "No names, emails, phones, or message bodies in funnel metadata."
         }
       ],
       "verification": [
         "src/lib/__tests__/crm.test.ts",
+        "src/lib/__tests__/contact-route.test.ts",
         "src/lib/__tests__/seller-invitation-delivery.test.ts",
         "npm run qa:growth-readiness"
       ]
